@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>GeoFolleto Canva PRO</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js"></script>
+
+<style>
+body {font-family: Arial; margin:0; background:#eef;}
+header {background:#ff5722;color:white;padding:15px;text-align:center;font-size:22px;}
+
+.container {display:flex;}
+
+.sidebar {
+  width:240px;
+  background:#2196f3;
+  color:white;
+  height:100vh;
+  padding:10px;
+}
+
+.sidebar button {
+  width:100%;
+  margin:5px 0;
+  padding:10px;
+  border:none;
+  background:#1976d2;
+  color:white;
+  cursor:pointer;
+}
+
+.editor {
+  flex:1;
+  padding:20px;
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+}
+
+.bloque {
+  width:300px;
+  min-height:120px;
+  padding:10px;
+  border-radius:10px;
+}
+
+.titulo {background:#ffccbc;}
+.texto {background:#c8e6c9;}
+.dato {background:#fff9c4;}
+.imagen {background:#bbdefb;}
+
+textarea {
+  width:100%;
+  border:none;
+  resize:none;
+}
+
+.preview {
+  position:fixed;
+  right:0;
+  top:60px;
+  width:30%;
+  height:90%;
+  background:white;
+  overflow:auto;
+  padding:10px;
+  border-left:3px solid #ccc;
+}
+</style>
+
+</head>
+
+<body>
+
+<header>🌍 GeoFolleto Canva PRO</header>
+
+<div class="container">
+
+<div class="sidebar">
+
+<input id="codigo" placeholder="Código grupo">
+<button onclick="login()">Entrar</button>
+
+<hr>
+
+<button onclick="plantillaTuristica()">📄 Plantilla turística</button>
+
+<hr>
+
+<button onclick="addBlock('titulo')">➕ Título</button>
+<button onclick="addBlock('texto')">➕ Texto</button>
+<button onclick="addBlock('dato')">➕ Dato</button>
+<button onclick="addBlock('imagen')">➕ Imagen</button>
+
+<hr>
+
+<button onclick="preview()">👁️ Vista previa</button>
+<button onclick="pdf()">📄 PDF</button>
+
+<hr>
+
+<p>🗺 https://www.mapchart.net/</p>
+<p>📷 https://unsplash.com</p>
+<p>✈ https://www.google.com/travel/flights</p>
+<p>🏨 https://www.booking.com</p>
+
+</div>
+
+<div class="editor" id="editor"></div>
+
+<div class="preview" id="preview"></div>
+
+</div>
+
+<script>
+
+// 🔥 CONFIGURA AQUÍ TU FIREBASE
+const firebaseConfig = {
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_DOMINIO",
+  projectId: "TU_ID"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+firebase.auth().signInAnonymously();
+
+let ref;
+
+// LOGIN
+function login(){
+ let cod = codigo.value;
+ ref = db.collection("geofolleto").doc(cod);
+
+ ref.onSnapshot(doc=>{
+   let data = doc.data();
+   if(data){
+     render(data.blocks || []);
+   }
+ });
+}
+
+// AÑADIR BLOQUE
+function addBlock(tipo){
+ if(!ref) return;
+
+ let block = {tipo:tipo, contenido:""};
+
+ ref.get().then(doc=>{
+  let blocks = doc.data()?.blocks || [];
+  blocks.push(block);
+  ref.set({blocks:blocks});
+ });
+}
+
+// PLANTILLA TURÍSTICA
+function plantillaTuristica(){
+
+let plantilla = [
+
+{tipo:"titulo", contenido:"🌍 VIAJE A ..."},
+{tipo:"texto", contenido:"Descripción breve del destino"},
+
+{tipo:"imagen", contenido:""},
+
+{tipo:"titulo", contenido:"🌍 CONTEXTO"},
+{tipo:"texto", contenido:"Países y capitales"},
+{tipo:"dato", contenido:"Tipo de gobierno"},
+
+{tipo:"titulo", contenido:"👥 DEMOGRAFÍA"},
+{tipo:"texto", contenido:"Zona poblada"},
+{tipo:"texto", contenido:"Zona despoblada"},
+
+{tipo:"titulo", contenido:"🏙️ CIUDADES"},
+{tipo:"imagen", contenido:""},
+{tipo:"texto", contenido:"Riesgos urbanos"},
+
+{tipo:"titulo", contenido:"💶 ECONOMÍA"},
+{tipo:"dato", contenido:"PIB"},
+{tipo:"dato", contenido:"Paro"},
+
+{tipo:"titulo", contenido:"✈️ VIAJE"},
+{tipo:"texto", contenido:"Vuelo y precio"},
+{tipo:"texto", contenido:"Hotel y zona"},
+{tipo:"dato", contenido:"Presupuesto"},
+
+{tipo:"titulo", contenido:"⚠️ SEGURIDAD"},
+{tipo:"texto", contenido:"Riesgos"},
+{tipo:"texto", contenido:"Consejos"},
+
+{tipo:"titulo", contenido:"✅ CONCLUSIÓN"},
+{tipo:"texto", contenido:"¿Viajarías?"}
+
+];
+
+ref.set({blocks:plantilla});
+}
+
+// RENDER
+function render(blocks){
+ let html="";
+
+ blocks.forEach((b,i)=>{
+   html += `
+   <div class="bloque ${b.tipo}">
+   <b>${b.tipo.toUpperCase()}</b>
+   ${b.tipo!="imagen" 
+     ? `<textarea maxlength="200" oninput="update(${i},this.value)">${b.contenido}</textarea>`
+     : `<input placeholder="URL imagen" value="${b.contenido}" oninput="update(${i},this.value)">`
+   }
+   </div>
+   `;
+ });
+
+ document.getElementById("editor").innerHTML = html;
+}
+
+// ACTUALIZAR
+function update(i,val){
+ ref.get().then(doc=>{
+   let blocks = doc.data().blocks;
+   blocks[i].contenido = val;
+   ref.set({blocks:blocks});
+ });
+}
+
+// BLOQUEAR PEGAR
+document.addEventListener('paste', e=>{
+ e.preventDefault();
+ alert("❌ No copiar/pegar");
+});
+
+// PREVIEW
+function preview(){
+ ref.get().then(doc=>{
+  let blocks = doc.data().blocks;
+
+  let html="";
+  blocks.forEach(b=>{
